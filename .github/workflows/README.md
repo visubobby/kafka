@@ -137,6 +137,28 @@ This one is straightforward. Using the "actions/stale" GitHub Action, we automat
 label and eventually close PRs which have not had activity for some time. See the
 [stale.yml](stale.yml) workflow file for specifics.
 
+### CAB Risk Assessment
+
+A Change Advisory Board (CAB) risk rule engine that classifies changes as
+LOW / MEDIUM / HIGH based on the rules documented in the companion knowledge base
+(`cab/` in `visubobby/kafka-devin-knowledge`). The logic lives in
+[../scripts/cab-risk-assessment.py](../scripts/cab-risk-assessment.py) and is
+purely deterministic — it inspects only the diff and never executes PR code.
+
+There are two workflows:
+
+* [cab-risk-assessment.yml](cab-risk-assessment.yml) runs on every PR
+  (`pull_request_target`) and posts an advisory risk level as a sticky comment
+  plus a `risk:<level>` label. It is advisory by default; set `CAB_FAIL_ON_HIGH=1`
+  to make HIGH risk fail the check.
+* [cab-batch-report.yml](cab-batch-report.yml) runs monthly (and on demand via
+  `workflow_dispatch`) for end-of-sprint CAB review. It aggregates every PR merged
+  in a date window into a single report — headline risk is the max across all PRs,
+  rollback constraints are the union, and the deployment path is the most disruptive
+  one required — and files it as a `cab-report` issue.
+
+The rule engine has a built-in self test: `python .github/scripts/cab-risk-assessment.py --selftest`.
+
 ## GitHub Actions Quirks
 
 ### Composite Actions

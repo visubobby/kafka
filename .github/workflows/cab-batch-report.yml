@@ -1,0 +1,80 @@
+# Licensed to the Apache Software Foundation (ASF) under one or more
+# contributor license agreements.  See the NOTICE file distributed with
+# this work for additional information regarding copyright ownership.
+# The ASF licenses this file to You under the Apache License, Version 2.0
+# (the "License"); you may not use this file except in compliance with
+# the License.  You may obtain a copy of the License at
+#
+#    http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+name: CAB Release Risk Report
+
+# End-of-sprint / monthly Change Advisory Board report. Aggregates every PR
+# merged in a date window into a single risk level and posts a consolidated
+# report as a `cab-report` issue (and the job summary).
+
+on:
+  schedule:
+    # 06:00 UTC on the 1st of every month -> covers the previous calendar month.
+    - cron: '0 6 1 * *'
+  workflow_dispatch:
+    inputs:
+      since:
+        description: 'Window start date (YYYY-MM-DD). Overrides since_days.'
+        required: false
+        type: string
+      until:
+        description: 'Window end date (YYYY-MM-DD). Defaults to today.'
+        required: false
+        type: string
+      since_days:
+        description: 'Window length in days back from "until" (default 30).'
+        required: false
+        default: '30'
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: write
+
+jobs:
+  report:
+    name: Aggregate merged PRs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Generate CAB release risk report
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          INPUT_SINCE: ${{ inputs.since }}
+          INPUT_UNTIL: ${{ inputs.until }}
+          INPUT_SINCE_DAYS: ${{ inputs.since_days }}
+        run: |
+          ARGS="--batch"
+          if [ -n "$INPUT_SINCE" ]; then
+            ARGS="$ARGS --since $INPUT_SINCE"
+          else
+            ARGS="$ARGS --since-days ${INPUT_SINCE_DAYS:-30}"
+          fi
+          if [ -n "$INPUT_UNTIL" ]; then
+            ARGS="$ARGS --until $INPUT_UNTIL"
+          fi
+          echo "Running: cab-risk-assessment.py $ARGS"
+          python .github/scripts/cab-risk-assessment.py $ARGS
